@@ -37,14 +37,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Verify spec and SDK generation
         run: |
-          cargo run --package support-api -- describe
           cargo xtask generate
           if ! git diff --quiet; then
             git diff
             echo "Found changed files after generating spec and SDK:"
             git status -s
             echo "To fix, regenerate and commit the changes from running:"
-            echo "  cargo run --package support-api -- describe"
             echo "  cargo xtask generate"
             exit 1
           fi
