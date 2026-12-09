@@ -35,7 +35,6 @@ support-model = { path = "../support-model" }
 tap = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
-toml = { workspace = true }
 tracing = { workspace = true }
 tracing-appender = { workspace = true }
 tracing-slog = { workspace = true }
@@ -45,3 +44,7 @@ v-api = { workspace = true }
 v-api-param = { workspace = true }
 v-api-permission-derive = { workspace = true }
 v-model = { workspace = true }
+
+[package.metadata.cargo-shear]
+# Used by v_api macro expansions
+ignored = ["http"]

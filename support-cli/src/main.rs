@@ -25,6 +25,7 @@ use crate::context::Context;
 mod auth;
 mod config;
 mod context;
+#[allow(clippy::clone_on_copy)]
 mod generated;
 
 #[derive(Debug, Default)]
