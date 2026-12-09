@@ -4,20 +4,20 @@
 
 #![allow(unused)]
 
-use anyhow::{anyhow, Result};
-use clap::{value_parser, Arg, ArgAction, Command, CommandFactory, FromArgMatches, ValueEnum};
-use clap_complete::{generate, Shell};
+use anyhow::{Result, anyhow};
+use clap::{Arg, ArgAction, Command, CommandFactory, FromArgMatches, ValueEnum, value_parser};
+use clap_complete::{Shell, generate};
 use generated::cli::{CliConfig as ProgenitorCliConfig, *};
-use owo_colors::colors::xterm::DarkGreen;
 use owo_colors::OwoColorize;
-use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION};
+use owo_colors::colors::xterm::DarkGreen;
+use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::fmt::{Debug, Display};
 use std::time::Duration;
 use std::{collections::HashMap, error::Error};
 use support_sdk::Client;
-use v_cli_sdk::{printer::Printer, FormatStyle, VCliConfig, VCliContext, VerbosityLevel};
+use v_cli_sdk::{FormatStyle, VCliConfig, VCliContext, VerbosityLevel, printer::Printer};
 
 use crate::auth::LoginProvider;
 use crate::context::Context;
@@ -243,7 +243,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
             let client = ctx.client();
             if client.is_none() {
-                println!("A host must be configured. Run `support-cli config set host <HOST>` to configure a host.");
+                println!(
+                    "A host must be configured. Run `support-cli config set host <HOST>` to configure a host."
+                );
                 std::process::exit(1);
             }
             let cli = Cli::new(ctx.client().expect("Client has been created"), ctx);

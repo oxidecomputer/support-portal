@@ -8,15 +8,15 @@ use std::{sync::Arc, time::Duration};
 use support_sdk::Client;
 use thiserror::Error;
 use v_cli_sdk::{
+    VCliConfig, VCliContext, VerbosityLevel,
     cmd::auth::{login::CliMagicLinkAdapter, oauth::CliOAuthAdapter},
     printer::Printer,
-    VCliConfig, VCliContext, VerbosityLevel,
 };
 
 use crate::{
     auth::{AdapterToken, MagicLinkAdapter, OAuthAdapter},
-    config::missing_value,
     config::Config,
+    config::missing_value,
     generated::cli::CliConfig,
 };
 
@@ -118,8 +118,8 @@ impl VCliContext<support_sdk::Client, Printer> for Context {
         LongToken = Self::LongToken,
         Error = Self::Error,
     > + Send
-           + Sync
-           + 'static {
+    + Sync
+    + 'static {
         OAuthAdapter::new(self.clone())
     }
     fn mlink_adapter(
