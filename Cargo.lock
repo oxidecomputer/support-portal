@@ -3485,7 +3485,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "support-api"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -3520,7 +3520,7 @@ dependencies = [
 
 [[package]]
 name = "support-cli"
-version = "0.9.7"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3548,7 +3548,7 @@ dependencies = [
 
 [[package]]
 name = "support-model"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "v-model",
@@ -3556,7 +3556,7 @@ dependencies = [
 
 [[package]]
 name = "support-sdk"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "progenitor-client",

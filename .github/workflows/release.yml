@@ -43,7 +43,7 @@ jobs:
           prerelease: ${{ contains(steps.tag.outputs.value, '-pre') }}
 
       - run: |
-          rustup toolchain install stable
+          rustup toolchain install
 
       - name: Build Release Binary
         run: |
