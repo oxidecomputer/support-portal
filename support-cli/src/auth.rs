@@ -7,7 +7,7 @@ use clap::Subcommand;
 use http::{Request, Response};
 use http_body_util::{BodyExt, Full};
 use hyper::body::{Bytes, Incoming};
-use oauth2::{basic::BasicClient, ClientId, PkceCodeVerifier};
+use oauth2::{ClientId, PkceCodeVerifier, basic::BasicClient};
 
 use std::{future::Future, ops::Add, pin::Pin, sync::Arc};
 use support_sdk::types::{
@@ -17,11 +17,11 @@ use support_sdk::types::{
 use thiserror::Error;
 use uuid::Uuid;
 use v_cli_sdk::{
+    VCliConfig, VCliContext,
     cmd::auth::{
         login::{CliAdapterToken, CliMagicLinkAdapter, LoginProvider as VLoginProvider},
         oauth::{AuthorizationCodeExchange, CliOAuthAdapter, CliOAuthProviderInfo},
     },
-    VCliConfig, VCliContext,
 };
 
 use crate::{

@@ -8,6 +8,12 @@ members = [
 ]
 resolver = "2"
 
+[workspace.package]
+publish = false
+edition = "2024"
+version = "0.1.1"
+license = "MPL-2.0"
+
 [workspace.dependencies]
 anyhow = "1"
 chrono = { version = "0.4", features = ["serde"] }
@@ -30,7 +36,7 @@ progenitor-client = "0.17"
 regex = "1.12.3"
 reqwest = { version = "0.13", default-features = false, features = ["json", "form", "rustls"] }
 rustfmt-wrapper = "0.2.1"
-rustls = { version = "0.23.37", default-features = false, features = ["ring"] }
+rustls = { version = "0.23.37", default-features = false, features = ["aws_lc_rs"] }
 schemars = { version = "0.8.21", features = ["chrono"] }
 secrecy = "0.10.3"
 semver = "1.0.27"

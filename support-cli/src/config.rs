@@ -5,7 +5,7 @@
 use config::{Environment, File};
 use serde::{Deserialize, Serialize};
 use std::{
-    fs::{create_dir_all, File as StdFile, OpenOptions},
+    fs::{File as StdFile, OpenOptions, create_dir_all},
     io::Write,
     path::PathBuf,
 };
