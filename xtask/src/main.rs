@@ -4,7 +4,7 @@
 
 use clap::{Parser, ValueEnum};
 use newline_converter::dos2unix;
-use progenitor::{typespace::TypespaceTrait, GenerationSettings, Generator, TagStyle};
+use progenitor::{GenerationSettings, Generator, TagStyle, typespace::TypespaceTrait};
 use regex::Regex;
 use rustfmt_wrapper::config::Edition;
 use semver::{Prerelease, Version};
