@@ -16,6 +16,7 @@ use thiserror::Error;
 use tokio::select;
 use v_api::{
     VContextBuilder, VContextBuilderError,
+    authn::SigningKeyError,
     endpoints::login::oauth::{OAuthProviderName, remote::zendesk::ZendeskOAuthProvider},
 };
 use v_api_param::ParamResolutionError;
@@ -51,6 +52,8 @@ pub enum ServerError {
     TaskFailed(String),
     #[error("Failed to build VContext")]
     VBuilder(#[from] VContextBuilderError),
+    #[error("Failed to resolve signing key")]
+    SigningKey(#[from] SigningKeyError),
 }
 
 pub async fn run_server(
@@ -60,12 +63,18 @@ pub async fn run_server(
 ) -> Result<(), ServerError> {
     let node_id = TypedUuid::new_v4();
     let database_url_secret = config.database_url.resolve(param_path.as_deref())?;
+    let keys = config
+        .jwt
+        .keys
+        .into_iter()
+        .map(|key| key.resolve(param_path.as_deref()))
+        .collect::<Result<Vec<_>, _>>()?;
 
     let mut v_ctx = VContextBuilder::new()
         .with_public_url(config.public_url.clone())
         .with_jwt_expiration(config.jwt.default_expiration)
         .with_storage_url(database_url_secret.expose_secret().to_string())
-        .with_keys(config.jwt.keys)
+        .with_keys(keys)
         .with_additional_builtin_permissions(ApiPermissions::iter().collect())
         .with_saga_backend(node_id, Some(logger.clone()))
         .with_mappers(config.presets.map(|p| p.mappers).unwrap_or_default())

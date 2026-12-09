@@ -3,97 +3,29 @@
 #[allow(unused_imports)]
 pub use progenitor_client::{ByteStream, ClientInfo, Error, ResponseValue};
 #[allow(unused_imports)]
-use progenitor_client::{ClientHooks, OperationInfo, RequestBuilderExt, encode_path};
+use progenitor_client::{ClientHooks, OperationInfo, QueryParam, RequestBuilderExt, encode_path};
+/// Items consumers will typically use such as the Client and
+/// extension traits.
+pub mod prelude {
+    #[allow(unused_imports)]
+    pub use super::Client;
+}
+
 /// Types used as operation parameters and responses.
 #[allow(clippy::all)]
 pub mod types {
-    /// Error types.
-    pub mod error {
-        /// Error from a `TryFrom` or `FromStr` implementation.
-        pub struct ConversionError(::std::borrow::Cow<'static, str>);
-        impl ::std::error::Error for ConversionError {}
-
-        impl ::std::fmt::Display for ConversionError {
-            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
-                ::std::fmt::Display::fmt(&self.0, f)
-            }
-        }
-
-        impl ::std::fmt::Debug for ConversionError {
-            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
-                ::std::fmt::Debug::fmt(&self.0, f)
-            }
-        }
-
-        impl From<&'static str> for ConversionError {
-            fn from(value: &'static str) -> Self {
-                Self(value.into())
-            }
-        }
-
-        impl From<String> for ConversionError {
-            fn from(value: String) -> Self {
-                Self(value.into())
-            }
-        }
-    }
-
     /// `AccessGroupForApiPermissions`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "id",
-    ///    "name",
-    ///    "permissions",
-    ///    "updated_at"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "deleted_at": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ],
-    ///      "format": "date-time"
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForAccessGroupId"
-    ///    },
-    ///    "name": {
-    ///      "type": "string"
-    ///    },
-    ///    "permissions": {
-    ///      "$ref": "#/components/schemas/Permissions_for_ApiPermissions"
-    ///    },
-    ///    "updated_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct AccessGroupForApiPermissions {
         pub created_at: ::chrono::DateTime<::chrono::offset::Utc>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub deleted_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
         pub id: TypedUuidForAccessGroupId,
         pub name: ::std::string::String,
         pub permissions: PermissionsForApiPermissions,
+        pub source: AccessGroupSource,
         pub updated_at: ::chrono::DateTime<::chrono::offset::Utc>,
     }
 
@@ -104,13 +36,6 @@ pub mod types {
     }
 
     /// `AccessGroupId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// false
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -127,31 +52,69 @@ pub mod types {
     #[serde(deny_unknown_fields)]
     pub enum AccessGroupId {}
 
+    /// Where an access group is defined. Groups loaded from service
+    /// configuration are immutable at runtime; only their membership can
+    /// change.
+    #[derive(
+        :: serde :: Deserialize,
+        :: serde :: Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd,
+        schemars :: JsonSchema,
+    )]
+    pub enum AccessGroupSource {
+        /// Created via the API and persisted in the database
+        #[serde(rename = "dynamic")]
+        Dynamic,
+        /// Loaded from service configuration, in-memory only, name and
+        /// permissions are fixed
+        #[serde(rename = "preset")]
+        Preset,
+    }
+
+    impl ::std::fmt::Display for AccessGroupSource {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Dynamic => f.write_str("dynamic"),
+                Self::Preset => f.write_str("preset"),
+            }
+        }
+    }
+
+    impl ::std::str::FromStr for AccessGroupSource {
+        type Err = self::error::ConversionError;
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "dynamic" => Ok(Self::Dynamic),
+                "preset" => Ok(Self::Preset),
+                _ => Err("invalid value".into()),
+            }
+        }
+    }
+
+    impl ::std::convert::TryFrom<&str> for AccessGroupSource {
+        type Error = self::error::ConversionError;
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+
+    impl ::std::convert::TryFrom<::std::string::String> for AccessGroupSource {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+
     /// `AccessGroupUpdateParamsForApiPermissions`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "name",
-    ///    "permissions"
-    ///  ],
-    ///  "properties": {
-    ///    "name": {
-    ///      "type": "string"
-    ///    },
-    ///    "permissions": {
-    ///      "$ref": "#/components/schemas/Permissions_for_ApiPermissions"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -167,26 +130,6 @@ pub mod types {
     }
 
     /// `AddGroupBody`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "group_id"
-    ///  ],
-    ///  "properties": {
-    ///    "group_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForAccessGroupId"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -201,26 +144,6 @@ pub mod types {
     }
 
     /// `AddMagicLinkRedirectBody`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "redirect_uri"
-    ///  ],
-    ///  "properties": {
-    ///    "redirect_uri": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -235,26 +158,6 @@ pub mod types {
     }
 
     /// `AddOAuthClientRedirectBody`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "redirect_uri"
-    ///  ],
-    ///  "properties": {
-    ///    "redirect_uri": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -269,50 +172,12 @@ pub mod types {
     }
 
     /// `ApiKeyCreateParamsForApiPermissions`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "expires_at"
-    ///  ],
-    ///  "properties": {
-    ///    "expires_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "permission_boundary": {
-    ///      "oneOf": [
-    ///        {
-    ///          "type": "null"
-    ///        },
-    ///        {
-    ///          "allOf": [
-    ///            {
-    ///              "$ref":
-    /// "#/components/schemas/Permissions_for_ApiPermissions"
-    ///            }
-
-    ///          ]
-    ///        }
-
-    ///      ]
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct ApiKeyCreateParamsForApiPermissions {
         pub expires_at: ::chrono::DateTime<::chrono::offset::Utc>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub permission_boundary: ::std::option::Option<PermissionsForApiPermissions>,
     }
 
@@ -323,13 +188,6 @@ pub mod types {
     }
 
     /// `ApiKeyId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// false
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -347,55 +205,13 @@ pub mod types {
     pub enum ApiKeyId {}
 
     /// `ApiKeyResponseForApiPermissions`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "id"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForApiKeyId"
-    ///    },
-    ///    "permission_boundary": {
-    ///      "oneOf": [
-    ///        {
-    ///          "type": "null"
-    ///        },
-    ///        {
-    ///          "allOf": [
-    ///            {
-    ///              "$ref":
-    /// "#/components/schemas/Permissions_for_ApiPermissions"
-    ///            }
-
-    ///          ]
-    ///        }
-
-    ///      ]
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct ApiKeyResponseForApiPermissions {
         pub created_at: ::chrono::DateTime<::chrono::offset::Utc>,
         pub id: TypedUuidForApiKeyId,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub permission_boundary: ::std::option::Option<PermissionsForApiPermissions>,
     }
 
@@ -406,429 +222,6 @@ pub mod types {
     }
 
     /// `ApiPermissions`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "oneOf": [
-    ///    {
-    ///      "type": "string",
-    ///      "enum": [
-    ///        "CreateApiUser",
-    ///        "GetApiUserSelf",
-    ///        "GetApiUsersAssigned",
-    ///        "GetApiUsersAll",
-    ///        "ManageApiUsersAssigned",
-    ///        "ManageApiUsersAll",
-    ///        "CreateApiKeySelf",
-    ///        "CreateApiKeyAssigned",
-    ///        "CreateApiKeyAll",
-    ///        "GetApiKeysAssigned",
-    ///        "GetApiKeysAll",
-    ///        "ManageApiKeysAssigned",
-    ///        "ManageApiKeysAll",
-    ///        "CreateUserApiProviderLinkToken",
-    ///        "CreateGroup",
-    ///        "GetGroupsJoined",
-    ///        "GetGroupsAll",
-    ///        "ManageGroupsAssigned",
-    ///        "ManageGroupsAll",
-    ///        "ManageGroupMembershipsAssigned",
-    ///        "ManageGroupMembershipsAll",
-    ///        "CreateMapper",
-    ///        "GetMappersAll",
-    ///        "ManageMappersAssigned",
-    ///        "ManageMappersAll",
-    ///        "CreateOAuthClient",
-    ///        "GetOAuthClientsAssigned",
-    ///        "GetOAuthClientsAll",
-    ///        "ManageOAuthClientsAssigned",
-    ///        "ManageOAuthClientsAll",
-    ///        "CreateMagicLinkClient",
-    ///        "GetMagicLinkClientsAssigned",
-    ///        "GetMagicLinkClientsAll",
-    ///        "ManageMagicLinkClientsAssigned",
-    ///        "ManageMagicLinkClientsAll",
-    ///        "CreateAccessToken",
-    ///        "RetrieveRemoteAccessToken",
-    ///        "GetSagasAll",
-    ///        "ManageSagasAll"
-    ///      ]
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "GetApiUser"
-    ///      ],
-    ///      "properties": {
-    ///        "GetApiUser": {
-    ///          "$ref": "#/components/schemas/TypedUuidForUserId"
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "GetApiUsers"
-    ///      ],
-    ///      "properties": {
-    ///        "GetApiUsers": {
-    ///          "type": "array",
-    ///          "items": {
-    ///            "$ref": "#/components/schemas/TypedUuidForUserId"
-    ///          },
-    ///          "uniqueItems": true
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageApiUser"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageApiUser": {
-    ///          "$ref": "#/components/schemas/TypedUuidForUserId"
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageApiUsers"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageApiUsers": {
-    ///          "type": "array",
-    ///          "items": {
-    ///            "$ref": "#/components/schemas/TypedUuidForUserId"
-    ///          },
-    ///          "uniqueItems": true
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "CreateApiKey"
-    ///      ],
-    ///      "properties": {
-    ///        "CreateApiKey": {
-    ///          "$ref": "#/components/schemas/TypedUuidForUserId"
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "GetApiKey"
-    ///      ],
-    ///      "properties": {
-    ///        "GetApiKey": {
-    ///          "$ref": "#/components/schemas/TypedUuidForApiKeyId"
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "GetApiKeys"
-    ///      ],
-    ///      "properties": {
-    ///        "GetApiKeys": {
-    ///          "type": "array",
-    ///          "items": {
-    ///            "$ref": "#/components/schemas/TypedUuidForApiKeyId"
-    ///          },
-    ///          "uniqueItems": true
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageApiKey"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageApiKey": {
-    ///          "$ref": "#/components/schemas/TypedUuidForApiKeyId"
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageApiKeys"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageApiKeys": {
-    ///          "type": "array",
-    ///          "items": {
-    ///            "$ref": "#/components/schemas/TypedUuidForApiKeyId"
-    ///          },
-    ///          "uniqueItems": true
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "GetGroup"
-    ///      ],
-    ///      "properties": {
-    ///        "GetGroup": {
-    ///          "$ref": "#/components/schemas/TypedUuidForAccessGroupId"
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageGroup"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageGroup": {
-    ///          "$ref": "#/components/schemas/TypedUuidForAccessGroupId"
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageGroups"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageGroups": {
-    ///          "type": "array",
-    ///          "items": {
-    ///            "$ref": "#/components/schemas/TypedUuidForAccessGroupId"
-    ///          },
-    ///          "uniqueItems": true
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageGroupMembership"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageGroupMembership": {
-    ///          "$ref": "#/components/schemas/TypedUuidForAccessGroupId"
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageGroupMemberships"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageGroupMemberships": {
-    ///          "type": "array",
-    ///          "items": {
-    ///            "$ref": "#/components/schemas/TypedUuidForAccessGroupId"
-    ///          },
-    ///          "uniqueItems": true
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageMapper"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageMapper": {
-    ///          "$ref": "#/components/schemas/TypedUuidForMapperId"
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageMappers"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageMappers": {
-    ///          "type": "array",
-    ///          "items": {
-    ///            "$ref": "#/components/schemas/TypedUuidForMapperId"
-    ///          },
-    ///          "uniqueItems": true
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "GetOAuthClient"
-    ///      ],
-    ///      "properties": {
-    ///        "GetOAuthClient": {
-    ///          "$ref": "#/components/schemas/TypedUuidForOAuthClientId"
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "GetOAuthClients"
-    ///      ],
-    ///      "properties": {
-    ///        "GetOAuthClients": {
-    ///          "type": "array",
-    ///          "items": {
-    ///            "$ref": "#/components/schemas/TypedUuidForOAuthClientId"
-    ///          },
-    ///          "uniqueItems": true
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageOAuthClient"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageOAuthClient": {
-    ///          "$ref": "#/components/schemas/TypedUuidForOAuthClientId"
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageOAuthClients"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageOAuthClients": {
-    ///          "type": "array",
-    ///          "items": {
-    ///            "$ref": "#/components/schemas/TypedUuidForOAuthClientId"
-    ///          },
-    ///          "uniqueItems": true
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "GetMagicLinkClient"
-    ///      ],
-    ///      "properties": {
-    ///        "GetMagicLinkClient": {
-    ///          "$ref": "#/components/schemas/TypedUuidForMagicLinkId"
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "GetMagicLinkClients"
-    ///      ],
-    ///      "properties": {
-    ///        "GetMagicLinkClients": {
-    ///          "type": "array",
-    ///          "items": {
-    ///            "$ref": "#/components/schemas/TypedUuidForMagicLinkId"
-    ///          },
-    ///          "uniqueItems": true
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageMagicLinkClient"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageMagicLinkClient": {
-    ///          "$ref": "#/components/schemas/TypedUuidForMagicLinkId"
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "ManageMagicLinkClients"
-    ///      ],
-    ///      "properties": {
-    ///        "ManageMagicLinkClients": {
-    ///          "type": "array",
-    ///          "items": {
-    ///            "$ref": "#/components/schemas/TypedUuidForMagicLinkId"
-    ///          },
-    ///          "uniqueItems": true
-    ///        }
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    },
-    ///    {
-    ///      "type": "object",
-    ///      "required": [
-    ///        "Unsupported"
-    ///      ],
-    ///      "properties": {
-    ///        "Unsupported": {}
-
-    ///      },
-    ///      "additionalProperties": false
-    ///    }
-
-    ///  ]
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -873,29 +266,29 @@ pub mod types {
         GetSagasAll,
         ManageSagasAll,
         GetApiUser(TypedUuidForUserId),
-        GetApiUsers(Vec<TypedUuidForUserId>),
+        GetApiUsers(::std::vec::Vec<TypedUuidForUserId>),
         ManageApiUser(TypedUuidForUserId),
-        ManageApiUsers(Vec<TypedUuidForUserId>),
+        ManageApiUsers(::std::vec::Vec<TypedUuidForUserId>),
         CreateApiKey(TypedUuidForUserId),
         GetApiKey(TypedUuidForApiKeyId),
-        GetApiKeys(Vec<TypedUuidForApiKeyId>),
+        GetApiKeys(::std::vec::Vec<TypedUuidForApiKeyId>),
         ManageApiKey(TypedUuidForApiKeyId),
-        ManageApiKeys(Vec<TypedUuidForApiKeyId>),
+        ManageApiKeys(::std::vec::Vec<TypedUuidForApiKeyId>),
         GetGroup(TypedUuidForAccessGroupId),
         ManageGroup(TypedUuidForAccessGroupId),
-        ManageGroups(Vec<TypedUuidForAccessGroupId>),
+        ManageGroups(::std::vec::Vec<TypedUuidForAccessGroupId>),
         ManageGroupMembership(TypedUuidForAccessGroupId),
-        ManageGroupMemberships(Vec<TypedUuidForAccessGroupId>),
+        ManageGroupMemberships(::std::vec::Vec<TypedUuidForAccessGroupId>),
         ManageMapper(TypedUuidForMapperId),
-        ManageMappers(Vec<TypedUuidForMapperId>),
+        ManageMappers(::std::vec::Vec<TypedUuidForMapperId>),
         GetOAuthClient(TypedUuidForOAuthClientId),
-        GetOAuthClients(Vec<TypedUuidForOAuthClientId>),
+        GetOAuthClients(::std::vec::Vec<TypedUuidForOAuthClientId>),
         ManageOAuthClient(TypedUuidForOAuthClientId),
-        ManageOAuthClients(Vec<TypedUuidForOAuthClientId>),
+        ManageOAuthClients(::std::vec::Vec<TypedUuidForOAuthClientId>),
         GetMagicLinkClient(TypedUuidForMagicLinkId),
-        GetMagicLinkClients(Vec<TypedUuidForMagicLinkId>),
+        GetMagicLinkClients(::std::vec::Vec<TypedUuidForMagicLinkId>),
         ManageMagicLinkClient(TypedUuidForMagicLinkId),
-        ManageMagicLinkClients(Vec<TypedUuidForMagicLinkId>),
+        ManageMagicLinkClients(::std::vec::Vec<TypedUuidForMagicLinkId>),
         Unsupported(::serde_json::Value),
     }
 
@@ -905,8 +298,8 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::From<Vec<TypedUuidForMapperId>> for ApiPermissions {
-        fn from(value: Vec<TypedUuidForMapperId>) -> Self {
+    impl ::std::convert::From<::std::vec::Vec<TypedUuidForMapperId>> for ApiPermissions {
+        fn from(value: ::std::vec::Vec<TypedUuidForMapperId>) -> Self {
             Self::ManageMappers(value)
         }
     }
@@ -918,57 +311,12 @@ pub mod types {
     }
 
     /// `ApiUserContactEmail`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "email",
-    ///    "id",
-    ///    "updated_at",
-    ///    "user_id"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "deleted_at": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ],
-    ///      "format": "date-time"
-    ///    },
-    ///    "email": {
-    ///      "type": "string"
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForUserProviderId"
-    ///    },
-    ///    "updated_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "user_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForUserId"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct ApiUserContactEmail {
         pub created_at: ::chrono::DateTime<::chrono::offset::Utc>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub deleted_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
         pub email: ::std::string::String,
         pub id: TypedUuidForUserProviderId,
@@ -983,26 +331,6 @@ pub mod types {
     }
 
     /// `ApiUserEmailUpdateParams`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "email"
-    ///  ],
-    ///  "properties": {
-    ///    "email": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -1017,63 +345,14 @@ pub mod types {
     }
 
     /// `ApiUserForApiPermissions`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "groups",
-    ///    "id",
-    ///    "permissions",
-    ///    "updated_at"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "deleted_at": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ],
-    ///      "format": "date-time"
-    ///    },
-    ///    "groups": {
-    ///      "type": "array",
-    ///      "items": {
-    ///        "$ref": "#/components/schemas/TypedUuidForAccessGroupId"
-    ///      },
-    ///      "uniqueItems": true
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForUserId"
-    ///    },
-    ///    "permissions": {
-    ///      "$ref": "#/components/schemas/Permissions_for_ApiPermissions"
-    ///    },
-    ///    "updated_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct ApiUserForApiPermissions {
         pub created_at: ::chrono::DateTime<::chrono::offset::Utc>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub deleted_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
-        pub groups: Vec<TypedUuidForAccessGroupId>,
+        pub groups: ::std::vec::Vec<TypedUuidForAccessGroupId>,
         pub id: TypedUuidForUserId,
         pub permissions: PermissionsForApiPermissions,
         pub updated_at: ::chrono::DateTime<::chrono::offset::Utc>,
@@ -1086,26 +365,6 @@ pub mod types {
     }
 
     /// `ApiUserLinkRequestPayload`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "user_id"
-    ///  ],
-    ///  "properties": {
-    ///    "user_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForUserId"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -1120,26 +379,6 @@ pub mod types {
     }
 
     /// `ApiUserLinkRequestResponse`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "token"
-    ///  ],
-    ///  "properties": {
-    ///    "token": {
-    ///      "$ref": "#/components/schemas/SecretString"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -1154,26 +393,6 @@ pub mod types {
     }
 
     /// `ApiUserPermissionParamsForApiPermissions`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "permission"
-    ///  ],
-    ///  "properties": {
-    ///    "permission": {
-    ///      "$ref": "#/components/schemas/ApiPermissions"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -1188,77 +407,12 @@ pub mod types {
     }
 
     /// `ApiUserProvider`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "display_names",
-    ///    "emails",
-    ///    "id",
-    ///    "provider",
-    ///    "provider_id",
-    ///    "updated_at",
-    ///    "user_id"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "deleted_at": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ],
-    ///      "format": "date-time"
-    ///    },
-    ///    "display_names": {
-    ///      "type": "array",
-    ///      "items": {
-    ///        "type": "string"
-    ///      }
-
-    ///    },
-    ///    "emails": {
-    ///      "type": "array",
-    ///      "items": {
-    ///        "type": "string"
-    ///      }
-
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForUserProviderId"
-    ///    },
-    ///    "provider": {
-    ///      "type": "string"
-    ///    },
-    ///    "provider_id": {
-    ///      "type": "string"
-    ///    },
-    ///    "updated_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "user_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForUserId"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct ApiUserProvider {
         pub created_at: ::chrono::DateTime<::chrono::offset::Utc>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub deleted_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
         pub display_names: ::std::vec::Vec<::std::string::String>,
         pub emails: ::std::vec::Vec<::std::string::String>,
@@ -1276,26 +430,6 @@ pub mod types {
     }
 
     /// `ApiUserProviderLinkPayload`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "token"
-    ///  ],
-    ///  "properties": {
-    ///    "token": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -1310,40 +444,12 @@ pub mod types {
     }
 
     /// `ApiUserUpdateParamsForApiPermissions`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "permissions"
-    ///  ],
-    ///  "properties": {
-    ///    "group_ids": {
-    ///      "default": [],
-    ///      "type": "array",
-    ///      "items": {
-    ///        "$ref": "#/components/schemas/TypedUuidForAccessGroupId"
-    ///      },
-    ///      "uniqueItems": true
-    ///    },
-    ///    "permissions": {
-    ///      "$ref": "#/components/schemas/Permissions_for_ApiPermissions"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct ApiUserUpdateParamsForApiPermissions {
         #[serde(default = "defaults::api_user_update_params_for_api_permissions_group_ids")]
-        pub group_ids: Vec<TypedUuidForAccessGroupId>,
+        pub group_ids: ::std::vec::Vec<TypedUuidForAccessGroupId>,
         pub permissions: PermissionsForApiPermissions,
     }
 
@@ -1354,40 +460,11 @@ pub mod types {
     }
 
     /// `CreateMapper`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "name",
-    ///    "rule"
-    ///  ],
-    ///  "properties": {
-    ///    "max_activations": {
-    ///      "type": [
-    ///        "integer",
-    ///        "null"
-    ///      ],
-    ///      "format": "int32"
-    ///    },
-    ///    "name": {
-    ///      "type": "string"
-    ///    },
-    ///    "rule": {}
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct CreateMapper {
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub max_activations: ::std::option::Option<i32>,
         pub name: ::std::string::String,
         pub rule: ::serde_json::Value,
@@ -1403,42 +480,12 @@ pub mod types {
     /// sends its `client_id` and an optional `scope`. The API server proxies
     /// the device authorization request to the upstream provider and tracks it
     /// as a login attempt.
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "description": "Request body for initiating a device authorization
-    /// flow. The client sends its `client_id` and an optional `scope`. The API
-    /// server proxies the device authorization request to the upstream provider
-    /// and tracks it as a login attempt.",
-    ///  "type": "object",
-    ///  "required": [
-    ///    "client_id"
-    ///  ],
-    ///  "properties": {
-    ///    "client_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForOAuthClientId"
-    ///    },
-    ///    "scope": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ]
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct DeviceAuthorizationRequest {
         pub client_id: TypedUuidForOAuthClientId,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub scope: ::std::option::Option<::std::string::String>,
     }
 
@@ -1450,37 +497,6 @@ pub mod types {
 
     /// Request body for the device token exchange. The client polls this
     /// endpoint with the device_code received from the authorization step.
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "description": "Request body for the device token exchange. The client
-    /// polls this endpoint with the device_code received from the authorization
-    /// step.",
-    ///  "type": "object",
-    ///  "required": [
-    ///    "client_id",
-    ///    "device_code",
-    ///    "grant_type"
-    ///  ],
-    ///  "properties": {
-    ///    "client_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForOAuthClientId"
-    ///    },
-    ///    "device_code": {
-    ///      "type": "string"
-    ///    },
-    ///    "grant_type": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -1497,39 +513,11 @@ pub mod types {
     }
 
     /// Error information from a response.
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "description": "Error information from a response.",
-    ///  "type": "object",
-    ///  "required": [
-    ///    "message",
-    ///    "request_id"
-    ///  ],
-    ///  "properties": {
-    ///    "error_code": {
-    ///      "type": "string"
-    ///    },
-    ///    "message": {
-    ///      "type": "string"
-    ///    },
-    ///    "request_id": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct Error {
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub error_code: ::std::option::Option<::std::string::String>,
         pub message: ::std::string::String,
         pub request_id: ::std::string::String,
@@ -1542,34 +530,6 @@ pub mod types {
     }
 
     /// `GetUserResponseForApiPermissions`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "info",
-    ///    "providers"
-    ///  ],
-    ///  "properties": {
-    ///    "info": {
-    ///      "$ref": "#/components/schemas/ApiUser_for_ApiPermissions"
-    ///    },
-    ///    "providers": {
-    ///      "type": "array",
-    ///      "items": {
-    ///        "$ref": "#/components/schemas/ApiUserProvider"
-    ///      }
-
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -1585,52 +545,6 @@ pub mod types {
     }
 
     /// `InitialApiKeyResponseForApiPermissions`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "id",
-    ///    "key"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForApiKeyId"
-    ///    },
-    ///    "key": {
-    ///      "$ref": "#/components/schemas/SecretString"
-    ///    },
-    ///    "permission_boundary": {
-    ///      "oneOf": [
-    ///        {
-    ///          "type": "null"
-    ///        },
-    ///        {
-    ///          "allOf": [
-    ///            {
-    ///              "$ref":
-    /// "#/components/schemas/Permissions_for_ApiPermissions"
-    ///            }
-
-    ///          ]
-    ///        }
-
-    ///      ]
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -1638,7 +552,7 @@ pub mod types {
         pub created_at: ::chrono::DateTime<::chrono::offset::Utc>,
         pub id: TypedUuidForApiKeyId,
         pub key: SecretString,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub permission_boundary: ::std::option::Option<PermissionsForApiPermissions>,
     }
 
@@ -1649,35 +563,6 @@ pub mod types {
     }
 
     /// `InitialMagicLinkSecretResponse`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "id",
-    ///    "key"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForMagicLinkSecretId"
-    ///    },
-    ///    "key": {
-    ///      "$ref": "#/components/schemas/SecretString"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -1694,35 +579,6 @@ pub mod types {
     }
 
     /// `InitialOAuthClientSecretResponse`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "id",
-    ///    "key"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForOAuthSecretId"
-    ///    },
-    ///    "key": {
-    ///      "$ref": "#/components/schemas/SecretString"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -1739,42 +595,6 @@ pub mod types {
     }
 
     /// `Jwk`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "e",
-    ///    "kid",
-    ///    "kty",
-    ///    "n",
-    ///    "use"
-    ///  ],
-    ///  "properties": {
-    ///    "e": {
-    ///      "type": "string"
-    ///    },
-    ///    "kid": {
-    ///      "type": "string"
-    ///    },
-    ///    "kty": {
-    ///      "type": "string"
-    ///    },
-    ///    "n": {
-    ///      "type": "string"
-    ///    },
-    ///    "use": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -1794,30 +614,6 @@ pub mod types {
     }
 
     /// `Jwks`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "keys"
-    ///  ],
-    ///  "properties": {
-    ///    "keys": {
-    ///      "type": "array",
-    ///      "items": {
-    ///        "$ref": "#/components/schemas/Jwk"
-    ///      }
-
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -1832,60 +628,12 @@ pub mod types {
     }
 
     /// `MagicLink`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "id",
-    ///    "redirect_uris",
-    ///    "secrets"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "deleted_at": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ],
-    ///      "format": "date-time"
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForMagicLinkId"
-    ///    },
-    ///    "redirect_uris": {
-    ///      "type": "array",
-    ///      "items": {
-    ///        "$ref": "#/components/schemas/MagicLinkRedirectUri"
-    ///      }
-
-    ///    },
-    ///    "secrets": {
-    ///      "type": "array",
-    ///      "items": {
-    ///        "$ref": "#/components/schemas/MagicLinkSecret"
-    ///      }
-
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct MagicLink {
         pub created_at: ::chrono::DateTime<::chrono::offset::Utc>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub deleted_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
         pub id: TypedUuidForMagicLinkId,
         pub redirect_uris: ::std::vec::Vec<MagicLinkRedirectUri>,
@@ -1899,13 +647,6 @@ pub mod types {
     }
 
     /// `MagicLinkAttemptId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// false
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -1923,34 +664,6 @@ pub mod types {
     pub enum MagicLinkAttemptId {}
 
     /// `MagicLinkExchangeRequest`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "attempt_id",
-    ///    "recipient",
-    ///    "secret"
-    ///  ],
-    ///  "properties": {
-    ///    "attempt_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForMagicLinkAttemptId"
-    ///    },
-    ///    "recipient": {
-    ///      "type": "string"
-    ///    },
-    ///    "secret": {
-    ///      "$ref": "#/components/schemas/SecretString"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -1967,35 +680,6 @@ pub mod types {
     }
 
     /// `MagicLinkExchangeResponse`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "access_token",
-    ///    "expires_in",
-    ///    "token_type"
-    ///  ],
-    ///  "properties": {
-    ///    "access_token": {
-    ///      "type": "string"
-    ///    },
-    ///    "expires_in": {
-    ///      "type": "integer",
-    ///      "format": "int64"
-    ///    },
-    ///    "token_type": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -2012,13 +696,6 @@ pub mod types {
     }
 
     /// `MagicLinkId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// false
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -2036,19 +713,6 @@ pub mod types {
     pub enum MagicLinkId {}
 
     /// `MagicLinkMedium`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "enum": [
-    ///    "email"
-    ///  ]
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -2092,15 +756,6 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&::std::string::String> for MagicLinkMedium {
-        type Error = self::error::ConversionError;
-        fn try_from(
-            value: &::std::string::String,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
-            value.parse()
-        }
-    }
-
     impl ::std::convert::TryFrom<::std::string::String> for MagicLinkMedium {
         type Error = self::error::ConversionError;
         fn try_from(
@@ -2111,52 +766,12 @@ pub mod types {
     }
 
     /// `MagicLinkRedirectUri`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "id",
-    ///    "magic_link_client_id",
-    ///    "redirect_uri"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "deleted_at": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ],
-    ///      "format": "date-time"
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForMagicLinkRedirectUriId"
-    ///    },
-    ///    "magic_link_client_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForMagicLinkId"
-    ///    },
-    ///    "redirect_uri": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct MagicLinkRedirectUri {
         pub created_at: ::chrono::DateTime<::chrono::offset::Utc>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub deleted_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
         pub id: TypedUuidForMagicLinkRedirectUriId,
         pub magic_link_client_id: TypedUuidForMagicLinkId,
@@ -2170,13 +785,6 @@ pub mod types {
     }
 
     /// `MagicLinkRedirectUriId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// false
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -2194,52 +802,12 @@ pub mod types {
     pub enum MagicLinkRedirectUriId {}
 
     /// `MagicLinkSecret`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "id",
-    ///    "magic_link_client_id",
-    ///    "secret_signature"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "deleted_at": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ],
-    ///      "format": "date-time"
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForMagicLinkSecretId"
-    ///    },
-    ///    "magic_link_client_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForMagicLinkId"
-    ///    },
-    ///    "secret_signature": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct MagicLinkSecret {
         pub created_at: ::chrono::DateTime<::chrono::offset::Utc>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub deleted_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
         pub id: TypedUuidForMagicLinkSecretId,
         pub magic_link_client_id: TypedUuidForMagicLinkId,
@@ -2253,13 +821,6 @@ pub mod types {
     }
 
     /// `MagicLinkSecretId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// false
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -2277,50 +838,6 @@ pub mod types {
     pub enum MagicLinkSecretId {}
 
     /// `MagicLinkSendRequest`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "expires_in",
-    ///    "medium",
-    ///    "recipient",
-    ///    "redirect_uri",
-    ///    "secret"
-    ///  ],
-    ///  "properties": {
-    ///    "expires_in": {
-    ///      "type": "integer",
-    ///      "format": "int64"
-    ///    },
-    ///    "medium": {
-    ///      "$ref": "#/components/schemas/MagicLinkMedium"
-    ///    },
-    ///    "recipient": {
-    ///      "type": "string"
-    ///    },
-    ///    "redirect_uri": {
-    ///      "type": "string",
-    ///      "format": "uri"
-    ///    },
-    ///    "scope": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ]
-    ///    },
-    ///    "secret": {
-    ///      "$ref": "#/components/schemas/SecretString"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -2329,7 +846,7 @@ pub mod types {
         pub medium: MagicLinkMedium,
         pub recipient: ::std::string::String,
         pub redirect_uri: ::std::string::String,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub scope: ::std::option::Option<::std::string::String>,
         pub secret: SecretString,
     }
@@ -2341,26 +858,6 @@ pub mod types {
     }
 
     /// `MagicLinkSendResponse`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "attempt_id"
-    ///  ],
-    ///  "properties": {
-    ///    "attempt_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForMagicLinkAttemptId"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -2375,87 +872,19 @@ pub mod types {
     }
 
     /// `Mapper`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "id",
-    ///    "name",
-    ///    "rule",
-    ///    "source",
-    ///    "updated_at"
-    ///  ],
-    ///  "properties": {
-    ///    "activations": {
-    ///      "type": [
-    ///        "integer",
-    ///        "null"
-    ///      ],
-    ///      "format": "int32"
-    ///    },
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "deleted_at": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ],
-    ///      "format": "date-time"
-    ///    },
-    ///    "depleted_at": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ],
-    ///      "format": "date-time"
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForMapperId"
-    ///    },
-    ///    "max_activations": {
-    ///      "type": [
-    ///        "integer",
-    ///        "null"
-    ///      ],
-    ///      "format": "int32"
-    ///    },
-    ///    "name": {
-    ///      "type": "string"
-    ///    },
-    ///    "rule": {},
-    ///    "source": {
-    ///      "$ref": "#/components/schemas/MapperSource"
-    ///    },
-    ///    "updated_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct Mapper {
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub activations: ::std::option::Option<i32>,
         pub created_at: ::chrono::DateTime<::chrono::offset::Utc>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub deleted_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub depleted_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
         pub id: TypedUuidForMapperId,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub max_activations: ::std::option::Option<i32>,
         pub name: ::std::string::String,
         pub rule: ::serde_json::Value,
@@ -2470,13 +899,6 @@ pub mod types {
     }
 
     /// `MapperId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// false
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -2494,34 +916,6 @@ pub mod types {
     pub enum MapperId {}
 
     /// `MapperSource`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "oneOf": [
-    ///    {
-    ///      "description": "Created via the API, persisted in the database,
-    /// supports activation limits",
-    ///      "type": "string",
-    ///      "enum": [
-    ///        "dynamic"
-    ///      ]
-    ///    },
-    ///    {
-    ///      "description": "Loaded from service configuration, in-memory only,
-    /// no activation limits",
-    ///      "type": "string",
-    ///      "enum": [
-    ///        "preset"
-    ///      ]
-    ///    }
-
-    ///  ]
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -2573,15 +967,6 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&::std::string::String> for MapperSource {
-        type Error = self::error::ConversionError;
-        fn try_from(
-            value: &::std::string::String,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
-            value.parse()
-        }
-    }
-
     impl ::std::convert::TryFrom<::std::string::String> for MapperSource {
         type Error = self::error::ConversionError;
         fn try_from(
@@ -2592,79 +977,13 @@ pub mod types {
     }
 
     /// `OAuthAuthzCodeExchangeBody`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "code",
-    ///    "code_verifier",
-    ///    "grant_type",
-    ///    "redirect_uri"
-    ///  ],
-    ///  "properties": {
-    ///    "client_id": {
-    ///      "oneOf": [
-    ///        {
-    ///          "type": "null"
-    ///        },
-    ///        {
-    ///          "allOf": [
-    ///            {
-    ///              "$ref": "#/components/schemas/TypedUuidForOAuthClientId"
-    ///            }
-
-    ///          ]
-    ///        }
-
-    ///      ]
-    ///    },
-    ///    "client_secret": {
-    ///      "oneOf": [
-    ///        {
-    ///          "type": "null"
-    ///        },
-    ///        {
-    ///          "allOf": [
-    ///            {
-    ///              "$ref": "#/components/schemas/SecretString"
-    ///            }
-
-    ///          ]
-    ///        }
-
-    ///      ]
-    ///    },
-    ///    "code": {
-    ///      "type": "string"
-    ///    },
-    ///    "code_verifier": {
-    ///      "description": "PKCE code verifier (RFC 7636). Required for all
-    /// authorization code exchanges.",
-    ///      "type": "string"
-    ///    },
-    ///    "grant_type": {
-    ///      "type": "string"
-    ///    },
-    ///    "redirect_uri": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct OAuthAuthzCodeExchangeBody {
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub client_id: ::std::option::Option<TypedUuidForOAuthClientId>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub client_secret: ::std::option::Option<SecretString>,
         pub code: ::std::string::String,
         /// PKCE code verifier (RFC 7636). Required for all authorization code
@@ -2681,60 +1000,6 @@ pub mod types {
     }
 
     /// `OAuthAuthzCodeExchangeResponse`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "access_token",
-    ///    "expires_in",
-    ///    "scope",
-    ///    "token_type"
-    ///  ],
-    ///  "properties": {
-    ///    "access_token": {
-    ///      "type": "string"
-    ///    },
-    ///    "expires_in": {
-    ///      "type": "integer",
-    ///      "format": "int64"
-    ///    },
-    ///    "idp_refresh_token": {
-    ///      "description": "Refresh token issued by the upstream identity
-    /// provider. Returned under the same conditions as `idp_token`, and only
-    /// when the provider issued one.",
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ]
-    ///    },
-    ///    "idp_token": {
-    ///      "description": "Access token issued by the upstream identity
-    /// provider. Only returned when the caller requested it and holds the
-    /// `RetrieveRemoteAccessToken` permission.",
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ]
-    ///    },
-    ///    "scope": {
-    ///      "description": "The scope granted to the access token per RFC 6749
-    /// §5.1. An empty string indicates no permissions. Use \"full\" for all
-    /// permissions.",
-    ///      "type": "string"
-    ///    },
-    ///    "token_type": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -2744,12 +1009,12 @@ pub mod types {
         /// Refresh token issued by the upstream identity provider. Returned
         /// under the same conditions as `idp_token`, and only when the provider
         /// issued one.
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub idp_refresh_token: ::std::option::Option<::std::string::String>,
         /// Access token issued by the upstream identity provider. Only returned
         /// when the caller requested it and holds the
         /// `RetrieveRemoteAccessToken` permission.
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub idp_token: ::std::option::Option<::std::string::String>,
         /// The scope granted to the access token per RFC 6749 §5.1. An empty
         /// string indicates no permissions. Use "full" for all permissions.
@@ -2764,60 +1029,12 @@ pub mod types {
     }
 
     /// `OAuthClient`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "id",
-    ///    "redirect_uris",
-    ///    "secrets"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "deleted_at": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ],
-    ///      "format": "date-time"
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForOAuthClientId"
-    ///    },
-    ///    "redirect_uris": {
-    ///      "type": "array",
-    ///      "items": {
-    ///        "$ref": "#/components/schemas/OAuthClientRedirectUri"
-    ///      }
-
-    ///    },
-    ///    "secrets": {
-    ///      "type": "array",
-    ///      "items": {
-    ///        "$ref": "#/components/schemas/OAuthClientSecret"
-    ///      }
-
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct OAuthClient {
         pub created_at: ::chrono::DateTime<::chrono::offset::Utc>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub deleted_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
         pub id: TypedUuidForOAuthClientId,
         pub redirect_uris: ::std::vec::Vec<OAuthClientRedirectUri>,
@@ -2831,13 +1048,6 @@ pub mod types {
     }
 
     /// `OAuthClientId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// false
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -2855,52 +1065,12 @@ pub mod types {
     pub enum OAuthClientId {}
 
     /// `OAuthClientRedirectUri`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "id",
-    ///    "oauth_client_id",
-    ///    "redirect_uri"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "deleted_at": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ],
-    ///      "format": "date-time"
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForOAuthRedirectUriId"
-    ///    },
-    ///    "oauth_client_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForOAuthClientId"
-    ///    },
-    ///    "redirect_uri": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct OAuthClientRedirectUri {
         pub created_at: ::chrono::DateTime<::chrono::offset::Utc>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub deleted_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
         pub id: TypedUuidForOAuthRedirectUriId,
         pub oauth_client_id: TypedUuidForOAuthClientId,
@@ -2914,52 +1084,12 @@ pub mod types {
     }
 
     /// `OAuthClientSecret`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "created_at",
-    ///    "id",
-    ///    "oauth_client_id",
-    ///    "secret_signature"
-    ///  ],
-    ///  "properties": {
-    ///    "created_at": {
-    ///      "type": "string",
-    ///      "format": "date-time"
-    ///    },
-    ///    "deleted_at": {
-    ///      "type": [
-    ///        "string",
-    ///        "null"
-    ///      ],
-    ///      "format": "date-time"
-    ///    },
-    ///    "id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForOAuthSecretId"
-    ///    },
-    ///    "oauth_client_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForOAuthClientId"
-    ///    },
-    ///    "secret_signature": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct OAuthClientSecret {
         pub created_at: ::chrono::DateTime<::chrono::offset::Utc>,
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         pub deleted_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
         pub id: TypedUuidForOAuthSecretId,
         pub oauth_client_id: TypedUuidForOAuthClientId,
@@ -2973,38 +1103,6 @@ pub mod types {
     }
 
     /// `OAuthProviderAuthorizationCodeInfo`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "auth_url_endpoint",
-    ///    "redirect_endpoint",
-    ///    "token_endpoint",
-    ///    "token_endpoint_content_type"
-    ///  ],
-    ///  "properties": {
-    ///    "auth_url_endpoint": {
-    ///      "type": "string"
-    ///    },
-    ///    "redirect_endpoint": {
-    ///      "type": "string"
-    ///    },
-    ///    "token_endpoint": {
-    ///      "type": "string"
-    ///    },
-    ///    "token_endpoint_content_type": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -3022,40 +1120,6 @@ pub mod types {
     }
 
     /// `OAuthProviderAuthorizationCodePkceInfo`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "client_id",
-    ///    "proxy_port",
-    ///    "redirect_endpoint",
-    ///    "web"
-    ///  ],
-    ///  "properties": {
-    ///    "client_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForOAuthClientId"
-    ///    },
-    ///    "proxy_port": {
-    ///      "type": "integer",
-    ///      "format": "uint16",
-    ///      "minimum": 0.0
-    ///    },
-    ///    "redirect_endpoint": {
-    ///      "type": "string"
-    ///    },
-    ///    "web": {
-    ///      "$ref": "#/components/schemas/OAuthProviderAuthorizationCodeInfo"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -3073,34 +1137,6 @@ pub mod types {
     }
 
     /// `OAuthProviderDeviceInfo`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "auth_url_endpoint",
-    ///    "client_id",
-    ///    "token_endpoint"
-    ///  ],
-    ///  "properties": {
-    ///    "auth_url_endpoint": {
-    ///      "type": "string"
-    ///    },
-    ///    "client_id": {
-    ///      "$ref": "#/components/schemas/TypedUuidForOAuthClientId"
-    ///    },
-    ///    "token_endpoint": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -3117,21 +1153,6 @@ pub mod types {
     }
 
     /// `OAuthProviderName`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "enum": [
-    ///    "github",
-    ///    "google",
-    ///    "zendesk"
-    ///  ]
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -3183,15 +1204,6 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&::std::string::String> for OAuthProviderName {
-        type Error = self::error::ConversionError;
-        fn try_from(
-            value: &::std::string::String,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
-            value.parse()
-        }
-    }
-
     impl ::std::convert::TryFrom<::std::string::String> for OAuthProviderName {
         type Error = self::error::ConversionError;
         fn try_from(
@@ -3202,13 +1214,6 @@ pub mod types {
     }
 
     /// `OAuthRedirectUriId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// false
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -3226,13 +1231,6 @@ pub mod types {
     pub enum OAuthRedirectUriId {}
 
     /// `OAuthSecretId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// false
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -3250,31 +1248,16 @@ pub mod types {
     pub enum OAuthSecretId {}
 
     /// `OpenIdConfiguration`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "object",
-    ///  "required": [
-    ///    "jwks_uri"
-    ///  ],
-    ///  "properties": {
-    ///    "jwks_uri": {
-    ///      "type": "string"
-    ///    }
-
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
     pub struct OpenIdConfiguration {
+        pub claims_supported: ::std::vec::Vec<::std::string::String>,
+        pub id_token_signing_alg_values_supported: ::std::vec::Vec<::std::string::String>,
+        pub issuer: ::std::string::String,
         pub jwks_uri: ::std::string::String,
+        pub response_types_supported: ::std::vec::Vec<::std::string::String>,
+        pub subject_types_supported: ::std::vec::Vec<::std::string::String>,
     }
 
     impl OpenIdConfiguration {
@@ -3284,20 +1267,6 @@ pub mod types {
     }
 
     /// `PermissionsForApiPermissions`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "array",
-    ///  "items": {
-    ///    "$ref": "#/components/schemas/ApiPermissions"
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -3323,16 +1292,6 @@ pub mod types {
     }
 
     /// `SecretString`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string"
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -3366,6 +1325,12 @@ pub mod types {
         }
     }
 
+    impl ::std::fmt::Display for SecretString {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            self.0.fmt(f)
+        }
+    }
+
     impl ::std::str::FromStr for SecretString {
         type Err = ::std::convert::Infallible;
         fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
@@ -3373,36 +1338,7 @@ pub mod types {
         }
     }
 
-    impl ::std::fmt::Display for SecretString {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            self.0.fmt(f)
-        }
-    }
-
     /// `TypedUuidForAccessGroupId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "format": "uuid",
-    ///  "x-rust-type": {
-    ///    "crate": "newtype-uuid",
-    ///    "parameters": [
-    ///      {
-    ///        "$ref": "#/components/schemas/AccessGroupId"
-    ///      }
-
-    ///    ],
-    ///    "path": "newtype_uuid::TypedUuid",
-    ///    "version": "1"
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -3427,6 +1363,12 @@ pub mod types {
         }
     }
 
+    impl ::std::fmt::Display for TypedUuidForAccessGroupId {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            self.0.fmt(f)
+        }
+    }
+
     impl ::std::str::FromStr for TypedUuidForAccessGroupId {
         type Err = <::uuid::Uuid as ::std::str::FromStr>::Err;
         fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
@@ -3434,50 +1376,7 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&str> for TypedUuidForAccessGroupId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::convert::TryFrom<String> for TypedUuidForAccessGroupId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::fmt::Display for TypedUuidForAccessGroupId {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            self.0.fmt(f)
-        }
-    }
-
     /// `TypedUuidForApiKeyId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "format": "uuid",
-    ///  "x-rust-type": {
-    ///    "crate": "newtype-uuid",
-    ///    "parameters": [
-    ///      {
-    ///        "$ref": "#/components/schemas/ApiKeyId"
-    ///      }
-
-    ///    ],
-    ///    "path": "newtype_uuid::TypedUuid",
-    ///    "version": "1"
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -3502,6 +1401,12 @@ pub mod types {
         }
     }
 
+    impl ::std::fmt::Display for TypedUuidForApiKeyId {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            self.0.fmt(f)
+        }
+    }
+
     impl ::std::str::FromStr for TypedUuidForApiKeyId {
         type Err = <::uuid::Uuid as ::std::str::FromStr>::Err;
         fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
@@ -3509,50 +1414,7 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&str> for TypedUuidForApiKeyId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::convert::TryFrom<String> for TypedUuidForApiKeyId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::fmt::Display for TypedUuidForApiKeyId {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            self.0.fmt(f)
-        }
-    }
-
     /// `TypedUuidForMagicLinkAttemptId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "format": "uuid",
-    ///  "x-rust-type": {
-    ///    "crate": "newtype-uuid",
-    ///    "parameters": [
-    ///      {
-    ///        "$ref": "#/components/schemas/MagicLinkAttemptId"
-    ///      }
-
-    ///    ],
-    ///    "path": "newtype_uuid::TypedUuid",
-    ///    "version": "1"
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -3577,6 +1439,12 @@ pub mod types {
         }
     }
 
+    impl ::std::fmt::Display for TypedUuidForMagicLinkAttemptId {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            self.0.fmt(f)
+        }
+    }
+
     impl ::std::str::FromStr for TypedUuidForMagicLinkAttemptId {
         type Err = <::uuid::Uuid as ::std::str::FromStr>::Err;
         fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
@@ -3584,50 +1452,7 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&str> for TypedUuidForMagicLinkAttemptId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::convert::TryFrom<String> for TypedUuidForMagicLinkAttemptId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::fmt::Display for TypedUuidForMagicLinkAttemptId {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            self.0.fmt(f)
-        }
-    }
-
     /// `TypedUuidForMagicLinkId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "format": "uuid",
-    ///  "x-rust-type": {
-    ///    "crate": "newtype-uuid",
-    ///    "parameters": [
-    ///      {
-    ///        "$ref": "#/components/schemas/MagicLinkId"
-    ///      }
-
-    ///    ],
-    ///    "path": "newtype_uuid::TypedUuid",
-    ///    "version": "1"
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -3652,6 +1477,12 @@ pub mod types {
         }
     }
 
+    impl ::std::fmt::Display for TypedUuidForMagicLinkId {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            self.0.fmt(f)
+        }
+    }
+
     impl ::std::str::FromStr for TypedUuidForMagicLinkId {
         type Err = <::uuid::Uuid as ::std::str::FromStr>::Err;
         fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
@@ -3659,50 +1490,7 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&str> for TypedUuidForMagicLinkId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::convert::TryFrom<String> for TypedUuidForMagicLinkId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::fmt::Display for TypedUuidForMagicLinkId {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            self.0.fmt(f)
-        }
-    }
-
     /// `TypedUuidForMagicLinkRedirectUriId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "format": "uuid",
-    ///  "x-rust-type": {
-    ///    "crate": "newtype-uuid",
-    ///    "parameters": [
-    ///      {
-    ///        "$ref": "#/components/schemas/MagicLinkRedirectUriId"
-    ///      }
-
-    ///    ],
-    ///    "path": "newtype_uuid::TypedUuid",
-    ///    "version": "1"
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -3727,6 +1515,12 @@ pub mod types {
         }
     }
 
+    impl ::std::fmt::Display for TypedUuidForMagicLinkRedirectUriId {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            self.0.fmt(f)
+        }
+    }
+
     impl ::std::str::FromStr for TypedUuidForMagicLinkRedirectUriId {
         type Err = <::uuid::Uuid as ::std::str::FromStr>::Err;
         fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
@@ -3734,50 +1528,7 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&str> for TypedUuidForMagicLinkRedirectUriId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::convert::TryFrom<String> for TypedUuidForMagicLinkRedirectUriId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::fmt::Display for TypedUuidForMagicLinkRedirectUriId {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            self.0.fmt(f)
-        }
-    }
-
     /// `TypedUuidForMagicLinkSecretId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "format": "uuid",
-    ///  "x-rust-type": {
-    ///    "crate": "newtype-uuid",
-    ///    "parameters": [
-    ///      {
-    ///        "$ref": "#/components/schemas/MagicLinkSecretId"
-    ///      }
-
-    ///    ],
-    ///    "path": "newtype_uuid::TypedUuid",
-    ///    "version": "1"
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -3802,6 +1553,12 @@ pub mod types {
         }
     }
 
+    impl ::std::fmt::Display for TypedUuidForMagicLinkSecretId {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            self.0.fmt(f)
+        }
+    }
+
     impl ::std::str::FromStr for TypedUuidForMagicLinkSecretId {
         type Err = <::uuid::Uuid as ::std::str::FromStr>::Err;
         fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
@@ -3809,50 +1566,7 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&str> for TypedUuidForMagicLinkSecretId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::convert::TryFrom<String> for TypedUuidForMagicLinkSecretId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::fmt::Display for TypedUuidForMagicLinkSecretId {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            self.0.fmt(f)
-        }
-    }
-
     /// `TypedUuidForMapperId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "format": "uuid",
-    ///  "x-rust-type": {
-    ///    "crate": "newtype-uuid",
-    ///    "parameters": [
-    ///      {
-    ///        "$ref": "#/components/schemas/MapperId"
-    ///      }
-
-    ///    ],
-    ///    "path": "newtype_uuid::TypedUuid",
-    ///    "version": "1"
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -3877,6 +1591,12 @@ pub mod types {
         }
     }
 
+    impl ::std::fmt::Display for TypedUuidForMapperId {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            self.0.fmt(f)
+        }
+    }
+
     impl ::std::str::FromStr for TypedUuidForMapperId {
         type Err = <::uuid::Uuid as ::std::str::FromStr>::Err;
         fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
@@ -3884,50 +1604,7 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&str> for TypedUuidForMapperId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::convert::TryFrom<String> for TypedUuidForMapperId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::fmt::Display for TypedUuidForMapperId {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            self.0.fmt(f)
-        }
-    }
-
     /// `TypedUuidForOAuthClientId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "format": "uuid",
-    ///  "x-rust-type": {
-    ///    "crate": "newtype-uuid",
-    ///    "parameters": [
-    ///      {
-    ///        "$ref": "#/components/schemas/OAuthClientId"
-    ///      }
-
-    ///    ],
-    ///    "path": "newtype_uuid::TypedUuid",
-    ///    "version": "1"
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -3952,6 +1629,12 @@ pub mod types {
         }
     }
 
+    impl ::std::fmt::Display for TypedUuidForOAuthClientId {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            self.0.fmt(f)
+        }
+    }
+
     impl ::std::str::FromStr for TypedUuidForOAuthClientId {
         type Err = <::uuid::Uuid as ::std::str::FromStr>::Err;
         fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
@@ -3959,50 +1642,7 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&str> for TypedUuidForOAuthClientId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::convert::TryFrom<String> for TypedUuidForOAuthClientId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::fmt::Display for TypedUuidForOAuthClientId {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            self.0.fmt(f)
-        }
-    }
-
     /// `TypedUuidForOAuthRedirectUriId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "format": "uuid",
-    ///  "x-rust-type": {
-    ///    "crate": "newtype-uuid",
-    ///    "parameters": [
-    ///      {
-    ///        "$ref": "#/components/schemas/OAuthRedirectUriId"
-    ///      }
-
-    ///    ],
-    ///    "path": "newtype_uuid::TypedUuid",
-    ///    "version": "1"
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -4027,6 +1667,12 @@ pub mod types {
         }
     }
 
+    impl ::std::fmt::Display for TypedUuidForOAuthRedirectUriId {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            self.0.fmt(f)
+        }
+    }
+
     impl ::std::str::FromStr for TypedUuidForOAuthRedirectUriId {
         type Err = <::uuid::Uuid as ::std::str::FromStr>::Err;
         fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
@@ -4034,50 +1680,7 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&str> for TypedUuidForOAuthRedirectUriId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::convert::TryFrom<String> for TypedUuidForOAuthRedirectUriId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::fmt::Display for TypedUuidForOAuthRedirectUriId {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            self.0.fmt(f)
-        }
-    }
-
     /// `TypedUuidForOAuthSecretId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "format": "uuid",
-    ///  "x-rust-type": {
-    ///    "crate": "newtype-uuid",
-    ///    "parameters": [
-    ///      {
-    ///        "$ref": "#/components/schemas/OAuthSecretId"
-    ///      }
-
-    ///    ],
-    ///    "path": "newtype_uuid::TypedUuid",
-    ///    "version": "1"
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -4102,6 +1705,12 @@ pub mod types {
         }
     }
 
+    impl ::std::fmt::Display for TypedUuidForOAuthSecretId {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            self.0.fmt(f)
+        }
+    }
+
     impl ::std::str::FromStr for TypedUuidForOAuthSecretId {
         type Err = <::uuid::Uuid as ::std::str::FromStr>::Err;
         fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
@@ -4109,50 +1718,7 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&str> for TypedUuidForOAuthSecretId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::convert::TryFrom<String> for TypedUuidForOAuthSecretId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::fmt::Display for TypedUuidForOAuthSecretId {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            self.0.fmt(f)
-        }
-    }
-
     /// `TypedUuidForUserId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "format": "uuid",
-    ///  "x-rust-type": {
-    ///    "crate": "newtype-uuid",
-    ///    "parameters": [
-    ///      {
-    ///        "$ref": "#/components/schemas/UserId"
-    ///      }
-
-    ///    ],
-    ///    "path": "newtype_uuid::TypedUuid",
-    ///    "version": "1"
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -4177,6 +1743,12 @@ pub mod types {
         }
     }
 
+    impl ::std::fmt::Display for TypedUuidForUserId {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            self.0.fmt(f)
+        }
+    }
+
     impl ::std::str::FromStr for TypedUuidForUserId {
         type Err = <::uuid::Uuid as ::std::str::FromStr>::Err;
         fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
@@ -4184,50 +1756,7 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&str> for TypedUuidForUserId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::convert::TryFrom<String> for TypedUuidForUserId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::fmt::Display for TypedUuidForUserId {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            self.0.fmt(f)
-        }
-    }
-
     /// `TypedUuidForUserProviderId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// {
-    ///  "type": "string",
-    ///  "format": "uuid",
-    ///  "x-rust-type": {
-    ///    "crate": "newtype-uuid",
-    ///    "parameters": [
-    ///      {
-    ///        "$ref": "#/components/schemas/UserProviderId"
-    ///      }
-
-    ///    ],
-    ///    "path": "newtype_uuid::TypedUuid",
-    ///    "version": "1"
-    ///  }
-
-    /// }
-
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, schemars :: JsonSchema,
     )]
@@ -4252,6 +1781,12 @@ pub mod types {
         }
     }
 
+    impl ::std::fmt::Display for TypedUuidForUserProviderId {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            self.0.fmt(f)
+        }
+    }
+
     impl ::std::str::FromStr for TypedUuidForUserProviderId {
         type Err = <::uuid::Uuid as ::std::str::FromStr>::Err;
         fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
@@ -4259,34 +1794,7 @@ pub mod types {
         }
     }
 
-    impl ::std::convert::TryFrom<&str> for TypedUuidForUserProviderId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::convert::TryFrom<String> for TypedUuidForUserProviderId {
-        type Error = <::uuid::Uuid as ::std::str::FromStr>::Err;
-        fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
-            value.parse()
-        }
-    }
-
-    impl ::std::fmt::Display for TypedUuidForUserProviderId {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            self.0.fmt(f)
-        }
-    }
-
     /// `UserId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// false
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -4304,13 +1812,6 @@ pub mod types {
     pub enum UserId {}
 
     /// `UserProviderId`
-    ///
-    /// <details><summary>JSON schema</summary>
-    ///
-    /// ```json
-    /// false
-    /// ```
-    /// </details>
     #[derive(
         :: serde :: Deserialize,
         :: serde :: Serialize,
@@ -4343,6 +1844,7 @@ pub mod types {
             name: ::std::result::Result<::std::string::String, ::std::string::String>,
             permissions:
                 ::std::result::Result<super::PermissionsForApiPermissions, ::std::string::String>,
+            source: ::std::result::Result<super::AccessGroupSource, ::std::string::String>,
             updated_at: ::std::result::Result<
                 ::chrono::DateTime<::chrono::offset::Utc>,
                 ::std::string::String,
@@ -4357,6 +1859,7 @@ pub mod types {
                     id: Err("no value supplied for id".to_string()),
                     name: Err("no value supplied for name".to_string()),
                     permissions: Err("no value supplied for permissions".to_string()),
+                    source: Err("no value supplied for source".to_string()),
                     updated_at: Err("no value supplied for updated_at".to_string()),
                 }
             }
@@ -4415,6 +1918,16 @@ pub mod types {
                     .map_err(|e| format!("error converting supplied value for permissions: {e}"));
                 self
             }
+            pub fn source<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<super::AccessGroupSource>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.source = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for source: {e}"));
+                self
+            }
             pub fn updated_at<T>(mut self, value: T) -> Self
             where
                 T: ::std::convert::TryInto<::chrono::DateTime<::chrono::offset::Utc>>,
@@ -4438,6 +1951,7 @@ pub mod types {
                     id: value.id?,
                     name: value.name?,
                     permissions: value.permissions?,
+                    source: value.source?,
                     updated_at: value.updated_at?,
                 })
             }
@@ -4451,6 +1965,7 @@ pub mod types {
                     id: Ok(value.id),
                     name: Ok(value.name),
                     permissions: Ok(value.permissions),
+                    source: Ok(value.source),
                     updated_at: Ok(value.updated_at),
                 }
             }
@@ -4993,8 +2508,10 @@ pub mod types {
                 ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
                 ::std::string::String,
             >,
-            groups:
-                ::std::result::Result<Vec<super::TypedUuidForAccessGroupId>, ::std::string::String>,
+            groups: ::std::result::Result<
+                ::std::vec::Vec<super::TypedUuidForAccessGroupId>,
+                ::std::string::String,
+            >,
             id: ::std::result::Result<super::TypedUuidForUserId, ::std::string::String>,
             permissions:
                 ::std::result::Result<super::PermissionsForApiPermissions, ::std::string::String>,
@@ -5042,7 +2559,7 @@ pub mod types {
             }
             pub fn groups<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<Vec<super::TypedUuidForAccessGroupId>>,
+                T: ::std::convert::TryInto<::std::vec::Vec<super::TypedUuidForAccessGroupId>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.groups = value
@@ -5471,8 +2988,10 @@ pub mod types {
 
         #[derive(Clone, Debug)]
         pub struct ApiUserUpdateParamsForApiPermissions {
-            group_ids:
-                ::std::result::Result<Vec<super::TypedUuidForAccessGroupId>, ::std::string::String>,
+            group_ids: ::std::result::Result<
+                ::std::vec::Vec<super::TypedUuidForAccessGroupId>,
+                ::std::string::String,
+            >,
             permissions:
                 ::std::result::Result<super::PermissionsForApiPermissions, ::std::string::String>,
         }
@@ -5491,7 +3010,7 @@ pub mod types {
         impl ApiUserUpdateParamsForApiPermissions {
             pub fn group_ids<T>(mut self, value: T) -> Self
             where
-                T: ::std::convert::TryInto<Vec<super::TypedUuidForAccessGroupId>>,
+                T: ::std::convert::TryInto<::std::vec::Vec<super::TypedUuidForAccessGroupId>>,
                 T::Error: ::std::fmt::Display,
             {
                 self.group_ids = value
@@ -7975,18 +5494,79 @@ pub mod types {
 
         #[derive(Clone, Debug)]
         pub struct OpenIdConfiguration {
+            claims_supported: ::std::result::Result<
+                ::std::vec::Vec<::std::string::String>,
+                ::std::string::String,
+            >,
+            id_token_signing_alg_values_supported: ::std::result::Result<
+                ::std::vec::Vec<::std::string::String>,
+                ::std::string::String,
+            >,
+            issuer: ::std::result::Result<::std::string::String, ::std::string::String>,
             jwks_uri: ::std::result::Result<::std::string::String, ::std::string::String>,
+            response_types_supported: ::std::result::Result<
+                ::std::vec::Vec<::std::string::String>,
+                ::std::string::String,
+            >,
+            subject_types_supported: ::std::result::Result<
+                ::std::vec::Vec<::std::string::String>,
+                ::std::string::String,
+            >,
         }
 
         impl ::std::default::Default for OpenIdConfiguration {
             fn default() -> Self {
                 Self {
+                    claims_supported: Err("no value supplied for claims_supported".to_string()),
+                    id_token_signing_alg_values_supported: Err(
+                        "no value supplied for id_token_signing_alg_values_supported".to_string(),
+                    ),
+                    issuer: Err("no value supplied for issuer".to_string()),
                     jwks_uri: Err("no value supplied for jwks_uri".to_string()),
+                    response_types_supported: Err(
+                        "no value supplied for response_types_supported".to_string()
+                    ),
+                    subject_types_supported: Err(
+                        "no value supplied for subject_types_supported".to_string()
+                    ),
                 }
             }
         }
 
         impl OpenIdConfiguration {
+            pub fn claims_supported<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::vec::Vec<::std::string::String>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.claims_supported = value.try_into().map_err(|e| {
+                    format!("error converting supplied value for claims_supported: {e}")
+                });
+                self
+            }
+            pub fn id_token_signing_alg_values_supported<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::vec::Vec<::std::string::String>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.id_token_signing_alg_values_supported = value.try_into().map_err(|e| {
+                    format!(
+                        "error converting supplied value for \
+                         id_token_signing_alg_values_supported: {e}"
+                    )
+                });
+                self
+            }
+            pub fn issuer<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::string::String>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.issuer = value
+                    .try_into()
+                    .map_err(|e| format!("error converting supplied value for issuer: {e}"));
+                self
+            }
             pub fn jwks_uri<T>(mut self, value: T) -> Self
             where
                 T: ::std::convert::TryInto<::std::string::String>,
@@ -7997,6 +5577,26 @@ pub mod types {
                     .map_err(|e| format!("error converting supplied value for jwks_uri: {e}"));
                 self
             }
+            pub fn response_types_supported<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::vec::Vec<::std::string::String>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.response_types_supported = value.try_into().map_err(|e| {
+                    format!("error converting supplied value for response_types_supported: {e}")
+                });
+                self
+            }
+            pub fn subject_types_supported<T>(mut self, value: T) -> Self
+            where
+                T: ::std::convert::TryInto<::std::vec::Vec<::std::string::String>>,
+                T::Error: ::std::fmt::Display,
+            {
+                self.subject_types_supported = value.try_into().map_err(|e| {
+                    format!("error converting supplied value for subject_types_supported: {e}")
+                });
+                self
+            }
         }
 
         impl ::std::convert::TryFrom<OpenIdConfiguration> for super::OpenIdConfiguration {
@@ -8005,7 +5605,13 @@ pub mod types {
                 value: OpenIdConfiguration,
             ) -> ::std::result::Result<Self, super::error::ConversionError> {
                 Ok(Self {
+                    claims_supported: value.claims_supported?,
+                    id_token_signing_alg_values_supported: value
+                        .id_token_signing_alg_values_supported?,
+                    issuer: value.issuer?,
                     jwks_uri: value.jwks_uri?,
+                    response_types_supported: value.response_types_supported?,
+                    subject_types_supported: value.subject_types_supported?,
                 })
             }
         }
@@ -8013,7 +5619,14 @@ pub mod types {
         impl ::std::convert::From<super::OpenIdConfiguration> for OpenIdConfiguration {
             fn from(value: super::OpenIdConfiguration) -> Self {
                 Self {
+                    claims_supported: Ok(value.claims_supported),
+                    id_token_signing_alg_values_supported: Ok(
+                        value.id_token_signing_alg_values_supported
+                    ),
+                    issuer: Ok(value.issuer),
                     jwks_uri: Ok(value.jwks_uri),
+                    response_types_supported: Ok(value.response_types_supported),
+                    subject_types_supported: Ok(value.subject_types_supported),
                 }
             }
         }
@@ -8022,8 +5635,39 @@ pub mod types {
     /// Generation of default values for serde.
     pub mod defaults {
         pub(super) fn api_user_update_params_for_api_permissions_group_ids()
-        -> Vec<super::TypedUuidForAccessGroupId> {
-            vec![]
+        -> ::std::vec::Vec<super::TypedUuidForAccessGroupId> {
+            [].into_iter().collect()
+        }
+    }
+
+    /// Error types.
+    pub mod error {
+        /// Error from a `TryFrom` or `FromStr` implementation.
+        pub struct ConversionError(::std::borrow::Cow<'static, str>);
+        impl ::std::error::Error for ConversionError {}
+
+        impl ::std::fmt::Display for ConversionError {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
+                ::std::fmt::Display::fmt(&self.0, f)
+            }
+        }
+
+        impl ::std::fmt::Debug for ConversionError {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
+                ::std::fmt::Debug::fmt(&self.0, f)
+            }
+        }
+
+        impl From<&'static str> for ConversionError {
+            fn from(value: &'static str) -> Self {
+                Self(value.into())
+            }
+        }
+
+        impl From<String> for ConversionError {
+            fn from(value: String) -> Self {
+                Self(value.into())
+            }
         }
     }
 }
@@ -8045,7 +5689,10 @@ impl Client {
     /// `baseurl` is the base URL provided to the internal
     /// `reqwest::Client`, and should include a scheme and hostname,
     /// as well as port and a path stem if applicable.
-    pub fn new(baseurl: &str) -> Self {
+    ///
+    /// Returns an error if the `reqwest::Client` cannot be built,
+    /// for example when the TLS backend fails to initialize.
+    pub fn new(baseurl: &str) -> Result<Self, reqwest::Error> {
         #[cfg(not(target_arch = "wasm32"))]
         let client = {
             let dur = ::std::time::Duration::from_secs(15u64);
@@ -8055,7 +5702,7 @@ impl Client {
         };
         #[cfg(target_arch = "wasm32")]
         let client = reqwest::ClientBuilder::new();
-        Self::new_with_client(baseurl, client.build().unwrap())
+        Ok(Self::new_with_client(baseurl, client.build()?))
     }
 
     /// Construct a new client with an existing `reqwest::Client`,
@@ -8834,7 +6481,7 @@ pub mod builder {
     use super::types;
     #[allow(unused_imports)]
     use super::{
-        ByteStream, ClientHooks, ClientInfo, Error, OperationInfo, RequestBuilderExt,
+        ByteStream, ClientHooks, ClientInfo, Error, OperationInfo, QueryParam, RequestBuilderExt,
         ResponseValue, encode_path,
     };
     /// Builder for [`Client::jwks_json`]
@@ -11177,25 +8824,16 @@ pub mod builder {
             let mut request = client
                 .client
                 .get(url)
-                .query(&progenitor_client::QueryParam::new("client_id", &client_id))
-                .query(&progenitor_client::QueryParam::new(
-                    "code_challenge",
-                    &code_challenge,
-                ))
-                .query(&progenitor_client::QueryParam::new(
+                .query(&QueryParam::new("client_id", &client_id))
+                .query(&QueryParam::new("code_challenge", &code_challenge))
+                .query(&QueryParam::new(
                     "code_challenge_method",
                     &code_challenge_method,
                 ))
-                .query(&progenitor_client::QueryParam::new(
-                    "redirect_uri",
-                    &redirect_uri,
-                ))
-                .query(&progenitor_client::QueryParam::new(
-                    "response_type",
-                    &response_type,
-                ))
-                .query(&progenitor_client::QueryParam::new("scope", &scope))
-                .query(&progenitor_client::QueryParam::new("state", &state))
+                .query(&QueryParam::new("redirect_uri", &redirect_uri))
+                .query(&QueryParam::new("response_type", &response_type))
+                .query(&QueryParam::new("scope", &scope))
+                .query(&QueryParam::new("state", &state))
                 .headers(header_map)
                 .build()?;
             let info = OperationInfo {
@@ -11308,9 +8946,9 @@ pub mod builder {
             let mut request = client
                 .client
                 .get(url)
-                .query(&progenitor_client::QueryParam::new("code", &code))
-                .query(&progenitor_client::QueryParam::new("error", &error))
-                .query(&progenitor_client::QueryParam::new("state", &state))
+                .query(&QueryParam::new("code", &code))
+                .query(&QueryParam::new("error", &error))
+                .query(&QueryParam::new("state", &state))
                 .headers(header_map)
                 .build()?;
             let info = OperationInfo {
@@ -11437,10 +9075,7 @@ pub mod builder {
                     ::reqwest::header::HeaderValue::from_static("application/json"),
                 )
                 .form_urlencoded(&body)?
-                .query(&progenitor_client::QueryParam::new(
-                    "request_idp_token",
-                    &request_idp_token,
-                ))
+                .query(&QueryParam::new("request_idp_token", &request_idp_token))
                 .headers(header_map)
                 .build()?;
             let info = OperationInfo {
@@ -12402,10 +10037,7 @@ pub mod builder {
                     ::reqwest::header::ACCEPT,
                     ::reqwest::header::HeaderValue::from_static("application/json"),
                 )
-                .query(&progenitor_client::QueryParam::new(
-                    "include_depleted",
-                    &include_depleted,
-                ))
+                .query(&QueryParam::new("include_depleted", &include_depleted))
                 .headers(header_map)
                 .build()?;
             let info = OperationInfo {
@@ -13180,11 +10812,4 @@ pub mod builder {
             }
         }
     }
-}
-
-/// Items consumers will typically use such as the Client and
-/// extension traits.
-pub mod prelude {
-    #[allow(unused_imports)]
-    pub use super::Client;
 }
