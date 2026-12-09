@@ -1,16 +1,17 @@
 [package]
 name = "xtask"
-version = "0.0.0"
+version = { workspace = true }
 edition = { workspace = true }
 publish = { workspace = true }
 license = { workspace = true }
 
 [dependencies]
 clap = { workspace = true }
-newline-converter = { workspace = true }
 progenitor = { workspace = true }
 regex = { workspace = true }
 rustfmt-wrapper = { workspace = true }
 semver = { workspace = true }
 serde_json = { workspace = true }
-similar = { workspace = true }
+
+[dev-dependencies]
+toml = { workspace = true }
