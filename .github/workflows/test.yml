@@ -1,0 +1,50 @@
+name: Test
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}-${{ github.ref_name == 'main' && github.sha || 'anysha' }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          rustup toolchain install stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Cargo test
+        run: cargo test --all-features --workspace
+        env:
+          RUST_BACKTRACE: "1"
+          RUSTFLAGS: "-D warnings"
+
+  generate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          rustup toolchain install stable
+          rustup toolchain install nightly --component rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Verify spec and SDK generation
+        run: |
+          cargo run --package support-api -- describe
+          cargo xtask generate
+          if ! git diff --quiet; then
+            git diff
+            echo "Found changed files after generating spec and SDK:"
+            git status -s
+            echo "To fix, regenerate and commit the changes from running:"
+            echo "  cargo run --package support-api -- describe"
+            echo "  cargo xtask generate"
+            exit 1
+          fi
