@@ -32,7 +32,7 @@ oauth2 = { version = "5.0.0", default-features = false }
 owo-colors = "4.2.3"
 progenitor = "0.17"
 progenitor-client = "0.17"
-regex = "1.12.3"
+regex = "1.13.2"
 reqwest = { version = "0.13", default-features = false, features = ["json", "form", "rustls"] }
 rustfmt-wrapper = "0.2.1"
 rustls = { version = "0.23.37", default-features = false, features = ["aws_lc_rs"] }
